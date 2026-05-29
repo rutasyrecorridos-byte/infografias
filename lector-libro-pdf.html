@@ -246,6 +246,28 @@
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
   .backdrop{position:absolute;inset:0;background:rgba(8,13,11,.5);z-index:28;opacity:0;pointer-events:none;transition:.3s}
+
+  /* ===== Modo incrustado: solo el libro ===== */
+  body.embed .topbar, body.embed .bottombar{display:none !important}
+  .embed-nav{display:none;position:absolute;top:50%;transform:translateY(-50%);z-index:36;width:48px;height:48px;border-radius:50%;
+    background:rgba(20,32,28,.5);color:#fff;border:1px solid rgba(255,255,255,.18);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    place-items:center;cursor:pointer;opacity:.82;transition:.18s}
+  body.embed .embed-nav{display:grid}
+  .embed-nav.prev{left:16px}.embed-nav.next{right:16px}
+  .embed-nav:hover{opacity:1;background:var(--accent);color:#1a120a}
+  .embed-nav:disabled{opacity:0;pointer-events:none}
+  .embed-nav svg{width:24px;height:24px;pointer-events:none}
+  .embed-bar{display:none;position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:36;align-items:center;gap:.2rem;
+    background:rgba(20,32,28,.62);border:1px solid rgba(255,255,255,.14);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    padding:.28rem .4rem;border-radius:999px;opacity:.85;transition:.18s}
+  body.embed .embed-bar{display:flex}
+  .embed-bar:hover{opacity:1}
+  .embed-bar .pg{font-size:.8rem;font-variant-numeric:tabular-nums;color:var(--ink);padding:0 .55rem;white-space:nowrap}
+  .embed-bar button{appearance:none;border:none;background:transparent;color:var(--ink-soft);cursor:pointer;width:32px;height:32px;border-radius:50%;display:grid;place-items:center}
+  .embed-bar button:hover{background:var(--bg-3);color:#fff}
+  .embed-bar svg{width:17px;height:17px;pointer-events:none}
   .backdrop.show{opacity:1;pointer-events:auto}
 
   @media (max-width:760px){
@@ -374,6 +396,16 @@
         </div>
       </div>
       <div class="loader" id="loader"><div class="spinner"></div></div>
+
+      <!-- Controles del modo incrustado (solo el libro) -->
+      <button class="embed-nav prev" id="embPrev" aria-label="Página anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+      <button class="embed-nav next" id="embNext" aria-label="Página siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+      <div class="embed-bar" id="embBar">
+        <button id="embZoomOut" aria-label="Alejar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8 11h6"/></svg></button>
+        <span class="pg" id="embPg">1 / 1</span>
+        <button id="embZoomIn" aria-label="Acercar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg></button>
+        <button id="embFull" aria-label="Pantalla completa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
+      </div>
 
       <!-- Pantalla de carga -->
       <div class="drop hide" id="drop">
@@ -587,6 +619,9 @@
     var maxShown=S.mode==="double"?Math.min(S.leftPage+1,S.num):S.leftPage;
     $("btnNext").disabled=maxShown>=S.num;
     $("btnLast").disabled=maxShown>=S.num;
+    if($("embPrev")) $("embPrev").disabled=S.leftPage<=1;
+    if($("embNext")) $("embNext").disabled=maxShown>=S.num;
+    if($("embPg")) $("embPg").textContent=(S.mode==="double" && S.leftPage+1<=S.num)?(S.leftPage+"–"+(S.leftPage+1)+" / "+S.num):(S.leftPage+" / "+S.num);
     document.querySelectorAll(".thumb").forEach(function(t){
       var p=+t.dataset.page;
       var hit = S.mode==="double" ? (p===S.leftPage||p===S.leftPage+1) : (p===S.leftPage);
@@ -935,6 +970,7 @@
     if(pdf) params.push("pdf="+encodeURIComponent(pdf));
     params.push("color="+encodeURIComponent(S.accent));
     params.push("mode="+(S.opt.dbl?"double":"single"));
+    params.push("embed=1");
     var url=base+(params.length?("?"+params.join("&")):"");
     var wattr = w==="100%" ? 'width="100%"' : ('width="'+w+'"');
     var code='<iframe src="'+url+'" '+wattr+' height="'+h+'" '
@@ -984,6 +1020,13 @@
     $("btnLast").onclick=function(){goTo(S.num,true);};
     $("pageInput").addEventListener("keydown",function(e){ if(e.key==="Enter"){goTo(+this.value,true);this.blur();} });
     $("pageInput").addEventListener("change",function(){goTo(+this.value,true);});
+
+    // controles del modo incrustado
+    if($("embPrev")) $("embPrev").onclick=prev;
+    if($("embNext")) $("embNext").onclick=next;
+    if($("embZoomIn")) $("embZoomIn").onclick=function(){setZoom(S.zoom+0.2);};
+    if($("embZoomOut")) $("embZoomOut").onclick=function(){setZoom(S.zoom-0.2);};
+    if($("embFull")) $("embFull").onclick=toggleFull;
 
     // zoom
     $("btnZoomIn").onclick=function(){setZoom(S.zoom+0.2);};
@@ -1107,6 +1150,7 @@
   /* ---------- Parámetros de URL (para incrustar) ---------- */
   function readParams(){
     var p=new URLSearchParams(location.search);
+    if(p.get("embed")==="1" || /^min/i.test(p.get("ui")||"")){ document.body.classList.add("embed"); S.embed=true; }
     if(p.get("color")) applyAccent(p.get("color"));
     if(p.get("mode")==="single"){ S.mode="single"; S.opt.dbl=false; document.querySelector('[data-opt="dbl"]').classList.remove("on"); }
     var pdf=p.get("pdf");
